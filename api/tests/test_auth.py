@@ -78,7 +78,7 @@ def test_v1_rejects_non_ascii_api_key_without_500() -> None:
 
 
 def test_v1_accepts_valid_api_key() -> None:
-    """With the valid key, middleware lets the request through (404 until Phase 1.3)."""
+    """With the valid key, middleware lets the request through to validation (422)."""
     from app.config import get_settings
 
     client = TestClient(app)
@@ -87,5 +87,5 @@ def test_v1_accepts_valid_api_key() -> None:
         headers={"X-API-Key": get_settings().api_key},
         json={},
     )
-    # 404 (route not built yet) proves auth succeeded and did NOT return 401.
-    assert response.status_code == 404
+    # 422 (missing required "email" field) proves auth succeeded and did NOT return 401.
+    assert response.status_code == 422

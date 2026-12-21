@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db, init_db
+from app.routers.leads import router as leads_router
 
 
 class JsonFormatter(logging.Formatter):
@@ -70,6 +71,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(leads_router)
 
 def _is_protected_path(path: str) -> bool:
     """All /v1 and /v1/* routes require API key authentication."""
