@@ -10,11 +10,17 @@ from app.models import LeadAuditLog
 from app.schemas.leads import (
     EmailInfo,
     EnrichmentInfo,
+    LeadAuditRequest,
+    LeadAuditResponse,
     SafeEnrichRequest,
     SafeEnrichResponse,
+    ScoreBreakdown,
+    ScoreLeadRequest,
+    ScoreLeadResponse,
 )
 from app.services.email_validator import validate_email
 from app.services.idempotency import check_and_register_idempotency
+from app.services.scoring import calculate_lead_score
 from app.services.ssrf_scraper import scrape_url
 
 router = APIRouter(prefix="/v1/leads", tags=["leads"])
@@ -40,22 +46,25 @@ def _write_audit_log(
     prompt_injection_flagged: bool,
     bucket: str,
     reason: str | None,
+    score: int | None = None,
     raw_metadata: dict[str, Any] | None = None,
-) -> None:
+) -> str:
     record = LeadAuditLog(
-        email_domain=email_domain or "unknown",
+        email_domain=(email_domain or "unknown").strip().lower(),
         email_type=email_type,
         submitted_url=submitted_url,
         scrape_status=scrape_status,
         ssrf_blocked=ssrf_blocked,
         prompt_injection_flagged=prompt_injection_flagged,
-        score=None,
+        score=score,
         bucket=bucket,
         reason=reason,
         raw_metadata=raw_metadata or {},
     )
     db.add(record)
     db.commit()
+    db.refresh(record)
+    return str(record.id)
 
 
 @router.post("/safe-enrich", response_model=SafeEnrichResponse)
@@ -76,7 +85,10 @@ async def safe_enrich_lead(
         has_mx_record=email_result.has_mx_record,
     )
 
-    if email_result.email_type in ("invalid", "disposable") or not email_result.has_mx_record:
+    if (
+        email_result.email_type in ("invalid", "disposable")
+        or not email_result.has_mx_record
+    ):
         reason = email_result.reason or "Email validation failed"
         _write_audit_log(
             db,
@@ -182,3 +194,46 @@ async def safe_enrich_lead(
         enrichment=enrichment,
         sanitized_message=sanitized_message,
     )
+
+
+@router.post("/score", response_model=ScoreLeadResponse)
+def score_lead(payload: ScoreLeadRequest) -> ScoreLeadResponse:
+    """Compute a pure deterministic 0-100 lead score from LLM-extracted signals."""
+    result = calculate_lead_score(
+        email_type=payload.email_type,
+        scrape_status=payload.scrape_status,
+        intent_type=payload.signals.intent_type,
+        pain_clarity=payload.signals.pain_clarity,
+        timeline=payload.signals.timeline,
+        company_fit=payload.signals.company_fit,
+        prompt_injection_suspected=payload.signals.prompt_injection_suspected,
+    )
+    return ScoreLeadResponse(
+        score=result.score,
+        bucket=result.bucket,
+        breakdown=ScoreBreakdown(**result.breakdown),
+        override_applied=result.override_applied,
+        recommended_action=result.recommended_action,
+    )
+
+
+@router.post("/audit", response_model=LeadAuditResponse)
+def audit_lead(
+    payload: LeadAuditRequest,
+    db: Session = Depends(get_db),
+) -> LeadAuditResponse:
+    """Persist the final pipeline outcome (score, bucket, HubSpot IDs) in Postgres."""
+    audit_id = _write_audit_log(
+        db,
+        email_domain=payload.email_domain,
+        email_type=payload.email_type,
+        submitted_url=payload.submitted_url,
+        scrape_status=payload.scrape_status,
+        ssrf_blocked=payload.ssrf_blocked,
+        prompt_injection_flagged=payload.prompt_injection_flagged,
+        score=payload.score,
+        bucket=payload.bucket,
+        reason=payload.reason,
+        raw_metadata=payload.raw_metadata,
+    )
+    return LeadAuditResponse(logged=True, audit_id=audit_id)
