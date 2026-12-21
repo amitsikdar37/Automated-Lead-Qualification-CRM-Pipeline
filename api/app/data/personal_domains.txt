@@ -1,0 +1,33 @@
+# Free / personal webmail domains (including Indian SMB-common providers).
+# Personal emails are NOT blocked — they get +5 instead of +10 in scoring,
+# and we NEVER try to scrape personal email domains (like gmail.com).
+gmail.com
+googlemail.com
+yahoo.com
+yahoo.co.in
+yahoo.in
+outlook.com
+hotmail.com
+live.com
+msn.com
+icloud.com
+me.com
+mac.com
+aol.com
+proton.me
+protonmail.com
+pm.me
+gmx.com
+gmx.net
+mail.com
+yandex.com
+rediffmail.com
+indiatimes.com
+sify.com
+fastmail.com
+tutanota.com
+tuta.io
+hey.com
+qq.com
+163.com
+126.com
