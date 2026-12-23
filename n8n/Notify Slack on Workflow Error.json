@@ -1,0 +1,68 @@
+{
+  "name": "Notify Slack on Workflow Error",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c64955cd-598e-488e-8c64-9959b28a8788",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CUBJNM66T",
+          "mode": "list",
+          "cachedResultName": "sale-leads"
+        },
+        "text": "=*Workflow Failed:* {{ $json.workflow.name }} (`{{ $json.workflow.id }}`) \u2022 *Node:* `{{ $json.execution.lastNodeExecuted }}` \u2022 *Error:* {{ $json.execution.error.message }} \u2022 *Execution:* {{ $json.execution.url }} \u2022 *Workflow:* {{ $json.execution.url.split('/executions/')[0] }} \u2022 *Time:* {{ DateTime.fromMillis($json.execution.error.timestamp).toISO() }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        224,
+        0
+      ],
+      "id": "afa7557f-3763-4327-866c-2375895fc315",
+      "name": "Send a message",
+      "webhookId": "36a9e0df-aeed-479b-97d3-b38b4567ecd9",
+      "credentials": {
+        "slackOAuth2Api": {
+          "name": "Slack account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "tags": []
+}
